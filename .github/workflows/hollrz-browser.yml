@@ -1,0 +1,58 @@
+name: Hollrz browser runner
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "browser_runner/**"
+      - ".github/workflows/hollrz-browser.yml"
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Public directory page to inspect"
+        required: false
+        default: "https://thehackstack.com/add-product"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hollrz-browser-runner
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout runner
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        working-directory: browser_runner
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium
+        working-directory: browser_runner
+        run: npx playwright install --with-deps chromium
+
+      - name: Inspect target directory
+        working-directory: browser_runner
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url || 'https://thehackstack.com/add-product' }}
+        run: npm run inspect
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hollrz-browser-inspection
+          path: browser_runner/output/
+          if-no-files-found: warn
+          retention-days: 3
